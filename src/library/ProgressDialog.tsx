@@ -53,13 +53,13 @@ export function ProgressDialog(props: ProgressDialogProps) {
   }
 
   function shouldOverwrite(path: string): Promise<boolean> {
-    setConflictPath(`File exists: ${path}`);
     const promise = new Promise<boolean>((resolve) => {
       if (permanentOverwriteChoice == "skip") {
         resolve(false);
       } else if (permanentOverwriteChoice == "overwrite") {
         resolve(true);
       } else {
+        setConflictPath(`File exists: ${path}`);
         resolveCurrentOverwrite = resolve;
       }
     });
@@ -84,7 +84,19 @@ export function ProgressDialog(props: ProgressDialogProps) {
       resolveCurrentOverwrite(true);
     }
     resolveCurrentOverwrite = null;
+    setConflictPath("");
   }
+
+  function handleCancel() {
+    setCanceled(true);
+    setError("Canceled");
+    permanentOverwriteChoice = "skip";
+    if (resolveCurrentOverwrite !== null) {
+      handleConflictChoice("skip");
+    }
+  }
+
+  const finished = () => progress() >= 100 || canceled() || error() != "";
 
   let importLogElt!: HTMLUListElement;
   createRenderEffect(() => {
@@ -101,7 +113,7 @@ export function ProgressDialog(props: ProgressDialogProps) {
           <Index each={importLog()}>{(log) => <li>{log()}</li>}</Index>
         </ul>
         <div class="grow" />
-        <Show when={conflictPath() != ""}>
+        <Show when={conflictPath() != "" && !finished()}>
           <div class="text-warning">{conflictPath()}</div>
           <div class="flex pt-2 justify-between">
             <div class="flex gap-4">
@@ -132,14 +144,8 @@ export function ProgressDialog(props: ProgressDialogProps) {
         <Progress value={progress()} />
         <div class="flex justify-start">
           <Switch>
-            <Match when={progress() < 100 && !canceled()}>
-              <Button
-                text="Cancel"
-                onClick={() => {
-                  setCanceled(true);
-                  setError("Canceled");
-                }}
-              />
+            <Match when={!finished()}>
+              <Button text="Cancel" onClick={handleCancel} />
             </Match>
             <Match when={true}>
               <Button text="Finish" onClick={props.onClose} />

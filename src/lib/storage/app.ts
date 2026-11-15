@@ -242,12 +242,6 @@ export class AppStorage {
     await storage.createDir(storagePath);
   }
 
-  async createDirIfNotExists(path: string) {
-    if (!(await this.isDir(path))) {
-      await this.createDir(path);
-    }
-  }
-
   absPath(path: string): string {
     return joinPath(this.dir(), path);
   }
@@ -384,23 +378,23 @@ export class AppStorage {
       if (step.type == "ensure-dir") {
         const [storage, storagePath] = this.resolvePath(step.path);
         if (!(await storage.exists(storagePath))) {
-          callbacks.log?.(`creating directory ${step.path}`);
           if (!dryRun) {
             await storage.createDir(storagePath);
           }
+          callbacks.log?.(`created directory ${step.path}`);
         }
       } else if (step.type == "remove-dir") {
         const [storage, storagePath] = this.resolvePath(step.path);
-        callbacks.log?.(`removing directory ${step.path}`);
         if (!dryRun) {
           await storage.remove(storagePath);
         }
+        callbacks.log?.(`removed directory ${step.path}`);
       } else if (step.type == "delete-file") {
         const [storage, storagePath] = this.resolvePath(step.path);
-        callbacks.log?.(`deleting ${step.path}`);
         if (!dryRun) {
           await storage.remove(storagePath);
         }
+        callbacks.log?.(`deleted ${step.path}`);
       } else if (step.type == "move-file") {
         const [sourceEngine, sourceEnginePath] = this.resolvePath(
           step.sourcePath,
@@ -413,33 +407,33 @@ export class AppStorage {
             throw new FileExistsError(step.destPath);
           }
           if (!(await callbacks.shouldOverwrite(step.destPath))) {
-            callbacks.log?.(`skipping ${step.sourcePath}`);
+            callbacks.log?.(`skipped ${step.sourcePath}`);
             continue;
           }
         }
         if (sourceEngine === destEngine) {
-          callbacks.log?.(`moving ${step.sourcePath} -> ${step.destPath}`);
           if (!dryRun) {
             await sourceEngine.move(sourceEnginePath, destEnginePath);
           }
+          callbacks.log?.(`moved ${step.sourcePath} -> ${step.destPath}`);
         } else {
-          callbacks.log?.(`reading ${step.sourcePath}`);
           const content = await sourceEngine.readFile(sourceEnginePath);
+          callbacks.log?.(`read ${step.sourcePath}`);
           if (exists) {
-            callbacks.log?.(`overwriting ${step.destPath}`);
             if (!dryRun) {
               await destEngine.writeFile(destEnginePath, content);
             }
+            callbacks.log?.(`replaced ${step.destPath}`);
           } else {
-            callbacks.log?.(`creating ${step.destPath}`);
             if (!dryRun) {
               await destEngine.createFile(destEnginePath, content);
             }
+            callbacks.log?.(`created ${step.destPath}`);
           }
-          callbacks.log?.(`removing ${step.sourcePath}`);
           if (!dryRun) {
             await sourceEngine.remove(sourceEnginePath);
           }
+          callbacks.log?.(`removed ${step.sourcePath}`);
         }
         changedPaths.push([step.sourcePath, step.destPath]);
       } else if (step.type == "copy-file") {
@@ -448,28 +442,28 @@ export class AppStorage {
         );
         const [destEngine, destEnginePath] = this.resolvePath(step.destPath);
 
-        callbacks.log?.(`reading ${step.sourcePath}`);
         const exists = await destEngine.exists(destEnginePath);
         if (exists) {
           if (callbacks.shouldOverwrite === undefined) {
             throw new FileExistsError(step.destPath);
           }
           if (!(await callbacks.shouldOverwrite(step.destPath))) {
-            callbacks.log?.(`skipping ${step.sourcePath}`);
+            callbacks.log?.(`skipped ${step.sourcePath}`);
             continue;
           }
         }
         const content = await sourceEngine.readFile(sourceEnginePath);
+        callbacks.log?.(`read ${step.sourcePath}`);
         if (exists) {
-          callbacks.log?.(`overwriting ${step.destPath}`);
           if (!dryRun) {
             await destEngine.writeFile(destEnginePath, content);
           }
+          callbacks.log?.(`replaced ${step.destPath}`);
         } else {
-          callbacks.log?.(`creating ${step.destPath}`);
           if (!dryRun) {
             await destEngine.createFile(destEnginePath, content);
           }
+          callbacks.log?.(`created ${step.destPath}`);
         }
         changedPaths.push([step.sourcePath, step.destPath]);
       } else if (step.type == "update-metadata-on-copy") {
@@ -566,7 +560,6 @@ export class AppStorage {
       if (callbacks.canceled?.()) {
         return;
       }
-      callbacks.log?.(`exporting ${entry.path}`);
       if (entry.type == "file") {
         yield {
           ...entry,
@@ -609,23 +602,30 @@ export class AppStorage {
         const entryPath = joinPath(path, entry.path);
 
         if (entry.type == "dir") {
-          await this.createDirIfNotExists(entryPath);
+          if (!(await this.isDir(entryPath))) {
+            await this.createDir(entryPath);
+            callbacks.log?.(`created directory ${entryPath}`);
+          }
         } else if (entry.type == "file" && entryPath.endsWith(".pgn")) {
           const [dir] = splitPath(entryPath);
-          await this.createDirIfNotExists(dir);
+          if (!(await this.isDir(dir))) {
+            await this.createDir(dir);
+            callbacks.log?.(`created directory ${dir}`);
+          }
           if (await this.exists(entryPath)) {
             if (callbacks.shouldOverwrite === undefined) {
               throw new FileExistsError(entryPath);
             }
             if (!(await callbacks.shouldOverwrite(entryPath))) {
-              callbacks.log?.(`skipping ${entry.path}`);
+              callbacks.log?.(`skipped ${entryPath}`);
               continue;
             }
-            callbacks.log?.(`overwriting ${entry.path}`);
+            await this.writeFile(entryPath, entry.content);
+            callbacks.log?.(`replaced ${entryPath}`);
           } else {
-            callbacks.log?.(`importing ${entry.path}`);
+            await this.writeFile(entryPath, entry.content);
+            callbacks.log?.(`created ${entryPath}`);
           }
-          await this.writeFile(entryPath, entry.content);
           // Call readBook to update the training meta cache
           await this.readBook(entryPath);
         }
