@@ -603,13 +603,13 @@ export class AppStorage {
 
         if (entry.type == "dir") {
           if (!(await this.isDir(entryPath))) {
-            await this.createDir(entryPath);
+            await this.createDirs(entryPath);
             callbacks.log?.(`created directory ${entryPath}`);
           }
         } else if (entry.type == "file" && entryPath.endsWith(".pgn")) {
           const [dir] = splitPath(entryPath);
           if (!(await this.isDir(dir))) {
-            await this.createDir(dir);
+            await this.createDirs(dir);
             callbacks.log?.(`created directory ${dir}`);
           }
           if (await this.exists(entryPath)) {
@@ -634,6 +634,18 @@ export class AppStorage {
     } finally {
       this.refetchFiles();
     }
+  }
+
+  /**
+   * Create a directory and all parent subdirectories
+   */
+  private async createDirs(path: string): Promise<void> {
+    if (await this.isDir(path)) {
+      return;
+    }
+    const [parent] = splitPath(path);
+    await this.createDirs(parent);
+    await this.createDir(path);
   }
 
   private workForStep(step: OperationStep): number {
