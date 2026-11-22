@@ -16,7 +16,7 @@ export function GameDialog(props: GameDialogProps) {
 
   try {
     rootNode = Book.import(props.pgn).rootNodes[0];
-    title = rootNode.displayName(1);
+    title = rootNode.displayName();
   } catch (e) {
     console.error("Error parsing book", e);
     title = "Error parsing game";

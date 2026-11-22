@@ -298,11 +298,11 @@ export function TrainingSession(props: TrainingSessionProps) {
             <h2 class="pt-8 text-2xl">Games</h2>
             <div class="max-h-160 overflow-y-auto">
               <Index each={gameList()}>
-                {(node, index) => (
+                {(node) => (
                   <Button
                     textSize="text-md"
                     style="flat"
-                    text={node().displayName(index)}
+                    text={node().displayName()}
                     onClick={() =>
                       setDialog({
                         type: "game",

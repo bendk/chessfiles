@@ -18,7 +18,7 @@ export function pastTimeDisplay(
   timestamp: number | undefined,
   currentTimestamp: number,
 ) {
-  if (timestamp === undefined) {
+  if (timestamp === undefined || timestamp == 0) {
     return "never";
   }
   const period = futureTimeDisplay(currentTimestamp, timestamp);

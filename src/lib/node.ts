@@ -36,6 +36,12 @@ export enum RootNodeType {
   TrainingSessionCurrentNode = 2,
 }
 
+export enum TrainingType {
+  Opening = 0,
+  Middlegame = 1,
+  Endgame = 2,
+}
+
 export class Book {
   // TrainingMeta for books with training files
   public trainingMeta: TrainingMeta | undefined;
@@ -373,7 +379,7 @@ export class RootNode extends Node {
     return pgnToString(this.export());
   }
 
-  displayName(index: number): string {
+  displayName(): string {
     const white = this.headers.get("White") ?? "?";
     const black = this.headers.get("Black") ?? "?";
     if (white == "?" && black == "?") {
@@ -384,7 +390,16 @@ export class RootNode extends Node {
           return this.comment;
         }
       } else {
-        return `Game ${index + 1}`;
+        switch (this.trainingType()) {
+          case TrainingType.Opening:
+            return "Opening Training";
+          case TrainingType.Middlegame:
+            return "Middlegame Training";
+          case TrainingType.Endgame:
+            return "Endgame Training";
+          default:
+            return "Unknown Game";
+        }
       }
     }
     const extra = [];
@@ -436,6 +451,22 @@ export class RootNode extends Node {
 
   isTraining(): boolean {
     return this.type == RootNodeType.Training;
+  }
+
+  trainingType(): TrainingType | undefined {
+    if (!this.isTraining()) {
+      return undefined;
+    }
+    const pieceCount = this.initialPosition.board.occupied.size();
+    // Very basic method to identify different training types
+    // Maybe we should allow users to classify the training type themselves.
+    if (pieceCount > 28) {
+      return TrainingType.Opening;
+    } else if (pieceCount > 12) {
+      return TrainingType.Middlegame;
+    } else {
+      return TrainingType.Endgame;
+    }
   }
 
   isTrainingSessionCurrentNode(): boolean {

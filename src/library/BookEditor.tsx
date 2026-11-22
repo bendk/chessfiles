@@ -196,7 +196,6 @@ export function BookEditor(props: BookEditorProps) {
     if (info === null) {
       return null;
     } else if (info.type == "confirm-delete") {
-      const index = findRootNodeIndex(info.rootNode.id);
       return (
         <Dialog
           onSubmit={() => onDeleteGame(info.rootNode)}
@@ -206,7 +205,7 @@ export function BookEditor(props: BookEditorProps) {
           closeText="Cancel"
         >
           <div>
-            Are you sure you want to delete {info.rootNode.displayName(index)} ?
+            Are you sure you want to delete {info.rootNode.displayName()} ?
           </div>
         </Dialog>
       );
@@ -285,13 +284,17 @@ export function BookEditor(props: BookEditorProps) {
                   <>
                     <TableGripperCell item={item} />
                     <TableCell grow item={item} class="flex items-center gap-2">
-                      {item.value.displayName(item.index())}
+                      {item.value.displayName()}
                     </TableCell>
                     <TableMenuCell item={item} />
                   </>
                 )}
               </Table>
-              <Show when={props.book.trainingMeta}>
+              <Show
+                when={
+                  props.book.hasTraining() ? props.book.trainingMeta : undefined
+                }
+              >
                 {(meta) => {
                   const now = Date.now();
                   return (
