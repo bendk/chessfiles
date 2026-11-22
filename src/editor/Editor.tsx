@@ -4,7 +4,7 @@ import Save from "lucide-solid/icons/save";
 import Settings from "lucide-solid/icons/settings";
 import Undo from "lucide-solid/icons/undo";
 import { moveEquals } from "~/lib/chess";
-import type { Move, Nag, Shape } from "~/lib/chess";
+import type { Color, Move, Nag, Shape } from "~/lib/chess";
 import type { RootNode } from "~/lib/node";
 import type { EditorView } from "~/lib/editor";
 import { Editor as EditorBackend } from "~/lib/editor";
@@ -53,6 +53,8 @@ export function Editor(props: EditorProps) {
   const [view, setView] = createSignal(editor.view);
   const [saving, setSaving] = createSignal(false);
   const [draftComment, setDraftComment] = createSignal<string>();
+  const [defaultOrientation, setDefaultOrientation] =
+    createSignal<Color>("white");
   const [mode, setMode] = createSignal("");
   const [dialog, setDialog] = createSignal<DialogInfo | null>(null);
   const [moveView, setMoveView] = createSignal(
@@ -318,6 +320,7 @@ export function Editor(props: EditorProps) {
                       onMoveBackwards={moveBackwards}
                       onMoveForwards={moveForwards}
                       onDeleteNode={deleteNode}
+                      defaultOrientation={defaultOrientation()}
                       withArrows
                       withDeleteNode
                     />
@@ -336,6 +339,7 @@ export function Editor(props: EditorProps) {
                     reorderMenuItems={reorderMenuItems}
                     onContextMenuAction={onContextMenuAction}
                     onSetInitialPosition={() => setMode("set-initial-position")}
+                    setDefaultOrientation={setDefaultOrientation}
                   />
                 </div>
               </div>

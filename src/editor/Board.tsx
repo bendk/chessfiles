@@ -7,7 +7,7 @@ import {
   squareFile,
   squareRank,
 } from "~/lib/chess";
-import type { Move, Role, Chess, Shape, ShapeColor } from "~/lib/chess";
+import type { Chess, Color, Move, Role, Shape, ShapeColor } from "~/lib/chess";
 import type { DrawShape } from "chessground/draw";
 import type { Api as ChessgroundApi } from "chessground/api";
 import type { Key } from "chessground/types";
@@ -15,6 +15,7 @@ import { Chessground } from "chessground";
 import ArrowBigLeft from "lucide-solid/icons/arrow-left";
 import ArrowBigRight from "lucide-solid/icons/arrow-right";
 import Delete from "lucide-solid/icons/delete";
+import RefreshCw from "lucide-solid/icons/refresh-cw";
 import {
   createMemo,
   createSignal,
@@ -30,7 +31,8 @@ import "./chessground.brown.css";
 import "./chessground.cburnett.css";
 
 interface PromotionSelectorProps {
-  color: "white" | "black";
+  color: Color;
+  orientation: Color;
   squareSize: number;
   from: number;
   to: number;
@@ -38,18 +40,24 @@ interface PromotionSelectorProps {
 }
 
 function PromotionSelector(props: PromotionSelectorProps) {
+  // The promotion square is at the top of the board if the promoting color matches the orientation
+  const atTop = () => props.color == props.orientation;
+  const column = () =>
+    props.orientation == "white"
+      ? squareFile(props.to)
+      : 7 - squareFile(props.to);
   return (
     <div
       class="absolute bg-bg-3 shadow flex"
       classList={{
-        "flex-col": props.color == "white",
-        "flex-col-reverse": props.color == "black",
+        "flex-col": atTop(),
+        "flex-col-reverse": !atTop(),
       }}
       style={{
         width: `${props.squareSize}px`,
         height: `${props.squareSize * 4}px`,
-        left: `${12.5 * squareFile(props.to)}%`,
-        top: props.color == "white" ? 0 : "50%",
+        left: `${props.squareSize * column()}px`,
+        top: atTop() ? 0 : `${props.squareSize * 4}px`,
         "z-index": 100,
       }}
     >
@@ -85,11 +93,12 @@ interface BoardProps {
   onMoveBackwards?: () => void;
   onMoveForwards?: () => void;
   onDeleteNode?: () => void;
+  defaultOrientation?: Color;
   viewOnly?: boolean;
 }
 
 interface PendingPromotionState {
-  color: "white" | "black";
+  color: Color;
   from: number;
   to: number;
 }
@@ -117,6 +126,7 @@ export function Board(props: BoardProps) {
   );
   const [pendingPromotionState, setPendingPromotionState] =
     createSignal<PendingPromotionState>();
+  const [orientation, setOrientation] = createSignal<Color>("white");
 
   const shapes = createMemo(() => {
     if (props.shapes === undefined) {
@@ -179,7 +189,9 @@ export function Board(props: BoardProps) {
       drawable: {
         shapes: shapes(),
       },
+      orientation: orientation(),
     });
+    board.setShapes(shapes());
   }
 
   function playMove(move: Move) {
@@ -189,14 +201,16 @@ export function Board(props: BoardProps) {
     }
   }
 
-  function syncShapes() {
-    if (board !== undefined) {
-      board.setShapes(shapes());
-    }
+  function flipBoard() {
+    setOrientation((value) => (value == "white" ? "black" : "white"));
   }
 
   createEffect(syncPosition);
-  createEffect(syncShapes);
+  createEffect(() => {
+    if (props.defaultOrientation) {
+      setOrientation(props.defaultOrientation);
+    }
+  });
 
   function addPendingShape() {
     const shape = pendingShape();
@@ -271,12 +285,22 @@ export function Board(props: BoardProps) {
     setSquareSize(Math.floor(boardSize / 8));
   }
   createEffect(resizeInnerDiv);
+  function onKeyUp(evt: KeyboardEvent) {
+    if (evt.key == "Escape") {
+      if (pendingPromotionState()) {
+        onPromotionSelect(null);
+      }
+    }
+  }
+
   onMount(() => {
     window.addEventListener("resize", resizeInnerDiv);
+    window.addEventListener("keyup", onKeyUp);
   });
 
   onCleanup(() => {
     window.removeEventListener("resize", resizeInnerDiv);
+    window.removeEventListener("keyup", onKeyUp);
   });
 
   return (
@@ -295,6 +319,10 @@ export function Board(props: BoardProps) {
         }}
         onMouseDown={(evt) => {
           if (board && evt.button == 2) {
+            if (pendingPromotionState() != undefined) {
+              onPromotionSelect(null);
+              return false;
+            }
             if (!props.enableShapes) {
               return;
             }
@@ -328,7 +356,7 @@ export function Board(props: BoardProps) {
           if (evt.button == 2) {
             addPendingShape();
           } else {
-            syncShapes();
+            syncPosition();
           }
         }}
         onWheel={(evt) => {
@@ -344,27 +372,19 @@ export function Board(props: BoardProps) {
           <PromotionSelector
             onSelect={onPromotionSelect}
             squareSize={squareSize()}
+            orientation={orientation()}
             {...state()}
           />
         )}
       </Show>
-      <Show when={props.withArrows || props.withDeleteNode}>
-        <div class="w-full h-[52px] flex justify-between" ref={arrowDiv}>
+      <div class="w-full h-[52px] flex justify-between" ref={arrowDiv}>
+        <div class="flex grow basis-1">
           <Show when={props.withArrows}>
             <Button
               style="flat"
               icon={<ArrowBigLeft size={40} strokeWidth={1.5} />}
               onClick={props.onMoveBackwards}
             />
-          </Show>
-          <Show when={props.withDeleteNode}>
-            <Button
-              style="flat"
-              icon={<Delete size={40} strokeWidth={1.5} />}
-              onClick={props.onDeleteNode}
-            />
-          </Show>
-          <Show when={props.withArrows}>
             <Button
               style="flat"
               icon={<ArrowBigRight size={40} strokeWidth={1.5} />}
@@ -372,7 +392,25 @@ export function Board(props: BoardProps) {
             />
           </Show>
         </div>
-      </Show>
+        <div class="basis-1 grow flex justify-center">
+          <Show when={props.withDeleteNode}>
+            <Button
+              style="flat"
+              title="Delete move"
+              icon={<Delete size={40} strokeWidth={1.5} />}
+              onClick={props.onDeleteNode}
+            />
+          </Show>
+        </div>
+        <div class="basis-1 grow flex justify-end">
+          <Button
+            style="flat"
+            title="Flip board"
+            icon={<RefreshCw size={40} strokeWidth={1.5} />}
+            onClick={flipBoard}
+          />
+        </div>
+      </div>
     </div>
   );
 }

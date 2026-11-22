@@ -1,5 +1,6 @@
 import ArrowUpDown from "lucide-solid/icons/arrow-up-down";
 import Tags from "lucide-solid/icons/tags";
+import type { Color } from "~/lib/chess";
 import { Nag, nagText } from "~/lib/chess";
 import { Field } from "@ark-ui/solid";
 import type { RootNode } from "~/lib/node";
@@ -20,6 +21,7 @@ export interface CurrentNodeControlsProps {
   reorderMenuItems: ReorderMenuItems;
   onContextMenuAction: ReorderMoves;
   onSetInitialPosition: () => void;
+  setDefaultOrientation?: (color: Color) => void;
 }
 
 export function CurrentNodeControls(props: CurrentNodeControlsProps) {
@@ -32,6 +34,7 @@ export function CurrentNodeControls(props: CurrentNodeControlsProps) {
   function setTrainingColor(color: string | null) {
     if (color == "white" || color == "black") {
       props.editor.setTrainingColor(color);
+      props.setDefaultOrientation?.(color);
     } else {
       props.editor.setTrainingColor(undefined);
     }
