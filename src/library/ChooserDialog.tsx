@@ -16,6 +16,7 @@ export interface ChooserDialogProps {
   onSelect: (path: string) => void;
   dirMode?: boolean;
   validate?: (path: string) => boolean;
+  excludePath?: string;
   selectDirText?: string;
   error?: string | undefined;
 }
@@ -27,6 +28,11 @@ export function ChooserDialog(props: ChooserDialogProps) {
       .files()
       ?.filter(
         (e) => props.dirMode !== true || e.type == "dir" || e.type == "engine",
+      )
+      .filter(
+        (e) =>
+          props.excludePath === undefined ||
+          storage.absPath(e.filename) != props.excludePath,
       );
   };
 

@@ -566,6 +566,71 @@ describe("AppStorage", () => {
     await storage.checkBooks({});
   });
 
+  test("move nested directory", async () => {
+    const s1 = new TestChessfilesStorageLocal();
+    const s2 = new TestChessfilesStorageLocal();
+    const book1 = testBook("Book1");
+    const book2 = testBook("Book2");
+    await s1.createDir("/My Openings");
+    await s1.createDir("/My Openings/sub");
+    await s1.createFile("/My Openings/Book1.pgn", book1.export());
+    await s1.createFile("/My Openings/sub/Book2.pgn", book2.export());
+    const storage = testAppStorage([s1, s2]);
+
+    storage.setDir("/s1");
+    await storage.move(
+      [
+        {
+          filename: "My Openings",
+          type: "dir",
+        },
+      ],
+      "/s2/",
+      {},
+    );
+    await storage.checkFiles("/s1", {});
+    await storage.checkFiles("/s2/My Openings", {
+      "Book1.pgn": book1.export(),
+      sub: "dir",
+    });
+    await storage.checkFiles("/s2/My Openings/sub", {
+      "Book2.pgn": book2.export(),
+    });
+  });
+
+  test("copy nested directory", async () => {
+    const s1 = new TestChessfilesStorageLocal();
+    const s2 = new TestChessfilesStorageLocal();
+    const book1 = testBook("Book1");
+    const book2 = testBook("Book2");
+    await s1.createDir("/My Openings");
+    await s1.createDir("/My Openings/sub");
+    await s1.createFile("/My Openings/Book1.pgn", book1.export());
+    await s1.createFile("/My Openings/sub/Book2.pgn", book2.export());
+    const storage = testAppStorage([s1, s2]);
+
+    storage.setDir("/s1");
+    await storage.copy(
+      [
+        {
+          filename: "My Openings",
+          type: "dir",
+        },
+      ],
+      "/s2/",
+      {},
+    );
+    for (const root of ["/s1", "/s2"]) {
+      await storage.checkFiles(`${root}/My Openings`, {
+        "Book1.pgn": book1.export(),
+        sub: "dir",
+      });
+      await storage.checkFiles(`${root}/My Openings/sub`, {
+        "Book2.pgn": book2.export(),
+      });
+    }
+  });
+
   test("move multiple files/directories", async () => {
     const s1 = new TestChessfilesStorageLocal();
     const s2 = new TestChessfilesStorageLocal();
@@ -843,6 +908,58 @@ describe("AppStorage", () => {
     });
     await storage.checkFiles("/s2/My Openings", {
       "foo2.pgn": "foo2-data",
+    });
+  });
+
+  test("move path conflict inside directory: skip", async () => {
+    const s1 = new TestChessfilesStorageLocal();
+    const s2 = new TestChessfilesStorageLocal();
+
+    await s1.createDir("/My Openings");
+    await s1.createDir("/My Openings/sub");
+    await s1.createDir("/My Openings/other");
+    await s1.createFile("/My Openings/sub/foo.pgn", "foo-data");
+    await s1.createFile("/My Openings/sub/bar.pgn", "bar-data");
+    await s1.createFile("/My Openings/other/baz.pgn", "baz-data");
+    await s2.createDir("/My Openings");
+    await s2.createDir("/My Openings/sub");
+    await s2.createFile("/My Openings/sub/foo.pgn", "s2-foo-data");
+
+    const storage = testAppStorage([s1, s2]);
+
+    storage.setDir("/s1");
+    await storage.move(
+      [
+        {
+          filename: "My Openings",
+          type: "dir",
+        },
+      ],
+      "/s2/",
+      {
+        shouldOverwrite: () => Promise.resolve(false),
+      },
+    );
+    // The skipped file and the directories containing it should remain
+    await storage.checkFiles("/s1", {
+      "My Openings": "dir",
+    });
+    await storage.checkFiles("/s1/My Openings", {
+      sub: "dir",
+    });
+    await storage.checkFiles("/s1/My Openings/sub", {
+      "foo.pgn": "foo-data",
+    });
+    await storage.checkFiles("/s2/My Openings", {
+      sub: "dir",
+      other: "dir",
+    });
+    await storage.checkFiles("/s2/My Openings/sub", {
+      "foo.pgn": "s2-foo-data",
+      "bar.pgn": "bar-data",
+    });
+    await storage.checkFiles("/s2/My Openings/other", {
+      "baz.pgn": "baz-data",
     });
   });
 

@@ -314,14 +314,15 @@ export class AppStorage {
               steps.push({ type: fileOpType, sourcePath, destPath });
             }
           }
-          // Remove directories that were moved out of:
-          //  - Make sure to remove directories children first
-          //  - Don't remove directories inside destDir (i.e. we moved a directory
-          //    into a subdirectory of itself).
-          recursiveListing.reverse();
-          for (const [relpath] of recursiveListing) {
+        }
+        // Remove directories that were moved out of:
+        //  - Make sure to remove directories children first
+        //  - Don't remove directories inside destDir (i.e. we moved a directory
+        //    into a subdirectory of itself).
+        if (fileOpType != "copy-file") {
+          for (const [relpath] of [...recursiveListing].reverse()) {
             const path = joinPath(sourcePath, relpath);
-            if (!path.startsWith(destDir) && fileOpType != "copy-file") {
+            if (!path.startsWith(destDir)) {
               steps.push({ type: "remove-dir", path });
             }
           }
@@ -365,6 +366,8 @@ export class AppStorage {
     let currentWork = 0;
     let totalWork = 0;
     const changedPaths: [string, string][] = [];
+    // Source paths of skipped moves.  Directories containing these must not be removed.
+    const skippedMoves: string[] = [];
     for (const step of steps) {
       totalWork += this.workForStep(step);
     }
@@ -384,11 +387,16 @@ export class AppStorage {
           callbacks.log?.(`created directory ${step.path}`);
         }
       } else if (step.type == "remove-dir") {
-        const [storage, storagePath] = this.resolvePath(step.path);
-        if (!dryRun) {
-          await storage.remove(storagePath);
+        const dirPrefix = step.path.endsWith("/") ? step.path : `${step.path}/`;
+        if (skippedMoves.some((path) => path.startsWith(dirPrefix))) {
+          callbacks.log?.(`kept directory ${step.path}`);
+        } else {
+          const [storage, storagePath] = this.resolvePath(step.path);
+          if (!dryRun) {
+            await storage.remove(storagePath);
+          }
+          callbacks.log?.(`removed directory ${step.path}`);
         }
-        callbacks.log?.(`removed directory ${step.path}`);
       } else if (step.type == "delete-file") {
         const [storage, storagePath] = this.resolvePath(step.path);
         if (!dryRun) {
@@ -408,6 +416,7 @@ export class AppStorage {
           }
           if (!(await callbacks.shouldOverwrite(step.destPath))) {
             callbacks.log?.(`skipped ${step.sourcePath}`);
+            skippedMoves.push(step.sourcePath);
             continue;
           }
         }

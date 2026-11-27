@@ -236,6 +236,7 @@ export function BookEditor(props: BookEditorProps) {
         <ChooserDialog
           title="Move game to other book"
           storage={props.storage.clone()}
+          excludePath={props.storage.absPath(props.filename)}
           onSelect={async (path) => onMoveGame(info.rootNode, path)}
           onClose={() => {
             setDialogInfo(null);
@@ -247,6 +248,7 @@ export function BookEditor(props: BookEditorProps) {
         <ChooserDialog
           title="Copy game to other book"
           storage={props.storage.clone()}
+          excludePath={props.storage.absPath(props.filename)}
           onSelect={async (path) => onCopyGame(info.rootNode, path)}
           onClose={() => {
             setDialogInfo(null);
