@@ -95,7 +95,7 @@ export async function refreshAccessToken(): Promise<string | undefined> {
 }
 
 export async function disconnect() {
-  const accessToken = refreshAccessToken();
+  const accessToken = await refreshAccessToken();
   if (accessToken === undefined) {
     return;
   }

@@ -87,5 +87,5 @@ export async function disconnect() {
   }
   const url = new URL("https://lichess.org/api/token");
   await fetch(url, { method: "DELETE", headers });
-  localStorage.removeItem("dropbox-oauth");
+  localStorage.removeItem("lichess-oauth");
 }
