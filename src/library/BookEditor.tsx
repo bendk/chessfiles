@@ -108,9 +108,12 @@ export function BookEditor(props: BookEditorProps) {
     setCurrentRootNode(rootNode);
   }
 
-  function onDeleteGame(rootNode: RootNode) {
+  async function onDeleteGame(rootNode: RootNode) {
     const index = findRootNodeIndex(rootNode.id);
     props.book.rootNodes.splice(index, 1);
+    await props.status.perform("saving", async () => {
+      await props.storage.writeBook(props.filename, props.book);
+    });
     setDialogInfo(null);
   }
 
@@ -122,7 +125,7 @@ export function BookEditor(props: BookEditorProps) {
       0,
       ...props.book.rootNodes.splice(index, 1),
     );
-    await props.status.perform("saving book", async () => {
+    await props.status.perform("saving", async () => {
       await props.storage.writeBook(props.filename, props.book);
     });
     setReorderCounter(reorderCounter() + 1);
