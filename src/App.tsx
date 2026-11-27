@@ -1,5 +1,6 @@
 import { createSignal, createEffect, Match, Switch } from "solid-js";
-import { completeLogin } from "~/lib/auth";
+import type { GameLocation } from "~/lib/auth";
+import { completeLogin, takeLoginReturn } from "~/lib/auth";
 import { AppStorage } from "./lib/storage";
 import { Library } from "./library";
 import type { Training as TrainingData } from "./lib/training";
@@ -28,6 +29,7 @@ export interface AppControls {
 export interface Page {
   name: string;
   initialPath?: string;
+  initialGame?: GameLocation;
   initialTraining?: TrainingData;
 }
 
@@ -39,7 +41,16 @@ function App() {
   const storage = new AppStorage();
   const status = new StatusTracker();
 
-  const [page, setPage] = createSignal<Page>({ name: "home" });
+  const loginReturn = takeLoginReturn();
+  const [page, setPage] = createSignal<Page>(
+    loginReturn
+      ? {
+          name: "files",
+          initialPath: loginReturn.bookPath,
+          initialGame: loginReturn.game,
+        }
+      : { name: "home" },
+  );
   const [theme, setTheme] = createSignal(themeFromLocalStorage());
 
   const controls = { setPage, theme, setTheme };
@@ -61,6 +72,7 @@ function App() {
             status={status}
             controls={controls}
             initialPath={page().initialPath}
+            initialGame={page().initialGame}
           />
         </Match>
         <Match when={page().name == "training"}>

@@ -31,13 +31,14 @@ import {
   lookupTablebasePosition,
 } from "~/lib/tablebase";
 import type { MenuItem } from "~/components";
-import { menuItem, MenuButton, ToggleSwitch } from "~/components";
+import { Button, menuItem, MenuButton, ToggleSwitch } from "~/components";
 
 export interface BookProps {
   position: Chess;
   ply: number;
   onMove: (move: Move) => void;
   onShowGame: (pgn: string) => void;
+  onLichessLogin: () => void;
 }
 
 export function Book(props: BookProps) {
@@ -62,8 +63,9 @@ export function Book(props: BookProps) {
 export function OpeningBook(props: BookProps) {
   if (!lichess.isAuthorized()) {
     return (
-      <div class="italic">
-        Login to lichess from the home page to see game databases
+      <div class="flex flex-col items-start gap-2">
+        <div class="italic">Login to lichess to view game databases</div>
+        <Button text="Login to Lichess" onClick={props.onLichessLogin} />
       </div>
     );
   }

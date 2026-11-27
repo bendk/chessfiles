@@ -14,6 +14,7 @@ import type { AppStorage, DirEntry, OperationCallbacks } from "~/lib/storage";
 import { normalizeNewFilename, joinPath, splitPath } from "~/lib/storage";
 import type { ZipEntry } from "~/lib/zip";
 import { createZip, readZip } from "~/lib/zip";
+import type { GameLocation } from "~/lib/auth";
 import type { Book } from "~/lib/node";
 import type { AppControls, StatusTracker } from "~/components";
 import { Button, ChooserDialog, Dialog, StandardLayout } from "~/components";
@@ -29,11 +30,13 @@ export interface LibraryProps {
   status: StatusTracker;
   controls: AppControls;
   initialPath?: string;
+  initialGame?: GameLocation;
 }
 
 export interface CurrentBook {
   filename: string;
   book: Book;
+  initialGame?: GameLocation;
 }
 
 type Dialog =
@@ -70,10 +73,13 @@ export function Library(props: LibraryProps) {
   const [currentBook, setCurrentBook] = createSignal<CurrentBook>();
 
   if (props.initialPath) {
-    openPath(props.initialPath);
+    const initialPath = props.initialPath;
+    props.status.perform("opening book", () =>
+      openPath(initialPath, props.initialGame),
+    );
   }
 
-  async function openPath(path: string) {
+  async function openPath(path: string, initialGame?: GameLocation) {
     if (await props.storage.isDir(path)) {
       props.storage.setDir(path);
     } else {
@@ -83,6 +89,7 @@ export function Library(props: LibraryProps) {
       setCurrentBook({
         filename: filename,
         book,
+        initialGame,
       });
     }
   }
@@ -436,6 +443,7 @@ export function Library(props: LibraryProps) {
               storage={props.storage.clone()}
               controls={props.controls}
               book={currentBook.book}
+              initialGame={currentBook.initialGame}
               onExit={onExitBook}
               status={props.status}
             />

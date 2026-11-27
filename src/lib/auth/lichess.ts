@@ -1,8 +1,15 @@
 import pkceChallenge from "pkce-challenge";
+import type { LoginReturn } from "./loginReturn";
+import { setLoginReturn } from "./loginReturn";
 
 const CLIENT_ID = "chessfiles-27717";
 
-export async function startLogin() {
+/**
+ * Start the OAuth login flow
+ *
+ * @param returnTo where to send the user after the login completes.  If unset, they will go to the home page.
+ */
+export async function startLogin(returnTo?: LoginReturn) {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   const state = buf[0].toString();
@@ -10,7 +17,7 @@ export async function startLogin() {
 
   localStorage.setItem(
     "lichess-oauth-login",
-    JSON.stringify({ state, code_verifier }),
+    JSON.stringify({ state, code_verifier, returnTo }),
   );
 
   const url = new URL("https://lichess.org/oauth/");
@@ -27,6 +34,10 @@ export async function completeLogin(state: string, code: string | null) {
   const storedJson = localStorage.getItem("lichess-oauth-login");
   localStorage.removeItem("lichess-oauth-login");
   const stored = storedJson ? JSON.parse(storedJson) : null;
+
+  if (stored !== null && stored.state == state && stored.returnTo) {
+    setLoginReturn(stored.returnTo);
+  }
 
   if (stored === null || stored.state != state || code === null) {
     window.open(window.location.origin, "_self");

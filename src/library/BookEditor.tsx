@@ -6,6 +6,9 @@ import {
   Show,
   Switch,
 } from "solid-js";
+import type { GameLocation } from "~/lib/auth";
+import { lichess } from "~/lib/auth";
+import type { Move } from "~/lib/chess";
 import type { Book } from "~/lib/node";
 import { RootNode, RootNodeType } from "~/lib/node";
 import { type AppStorage } from "~/lib/storage";
@@ -36,6 +39,7 @@ export interface BookEditorProps {
   storage: AppStorage;
   controls: AppControls;
   filename: string;
+  initialGame?: GameLocation;
   onExit: () => void;
   status: StatusTracker;
 }
@@ -62,7 +66,9 @@ export function BookEditor(props: BookEditorProps) {
   const [dialogInfo, setDialogInfo] = createSignal<DialogInfo | null>(null);
 
   const [currentRootNode, setCurrentRootNode] = createSignal<RootNode | null>(
-    null,
+    props.initialGame
+      ? (props.book.rootNodes[props.initialGame.index]?.clone() ?? null)
+      : null,
   );
   function rootNodes() {
     // load the reorder counter so that this refreshes when it's incremented
@@ -190,6 +196,19 @@ export function BookEditor(props: BookEditorProps) {
     return success;
   }
 
+  function onLichessLogin(moves: readonly Move[]) {
+    const current = currentRootNode();
+    const index =
+      current === null
+        ? -1
+        : props.book.rootNodes.findIndex((n) => n.id == current.id);
+    lichess.startLogin({
+      bookPath: props.storage.absPath(props.filename),
+      // New games that haven't been saved yet can't be reopened, just open the book
+      game: index == -1 ? undefined : { index, moves },
+    });
+  }
+
   function onEditorExit() {
     setCurrentRootNode(null);
   }
@@ -261,7 +280,9 @@ export function BookEditor(props: BookEditorProps) {
           <Editor
             name={props.filename}
             rootNode={rootNode}
+            initialMoves={props.initialGame?.moves}
             onSave={onEditorSave}
+            onLichessLogin={onLichessLogin}
             onExit={onEditorExit}
           />
         )}

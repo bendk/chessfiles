@@ -2,6 +2,8 @@ import * as dropbox from "./dropbox";
 import * as lichess from "./lichess";
 
 export { dropbox, lichess };
+export type { GameLocation, LoginReturn } from "./loginReturn";
+export { takeLoginReturn } from "./loginReturn";
 
 export function completeLogin(): boolean {
   const params = new URLSearchParams(window.location.search);

@@ -328,6 +328,20 @@ export class Editor {
     this.canMergeUndoPlayMove = false;
   }
 
+  setMovesWithoutAddingMissing(moves: readonly Move[]) {
+    const existingMoves: Move[] = [];
+    let node: Node = this.rootNode;
+    for (const move of moves) {
+      const child = node.getChild(move);
+      if (child === undefined) {
+        break;
+      }
+      existingMoves.push(move);
+      node = child;
+    }
+    this.setMoves(existingMoves);
+  }
+
   deleteNode() {
     const node = this.line.childNode();
     if (node === undefined) {

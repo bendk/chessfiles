@@ -35,13 +35,19 @@ export type ReorderOp = "main" | "up" | "down";
 interface EditorProps {
   rootNode: RootNode;
   name: string;
+  // Moves to the position to start at
+  initialMoves?: readonly Move[];
   onSave: () => Promise<boolean>;
   onExit: () => void;
+  onLichessLogin: (moves: readonly Move[]) => void;
 }
 
 type DialogInfo =
   | {
       type: "confirm-exit";
+    }
+  | {
+      type: "confirm-lichess-login";
     }
   | {
       type: "game";
@@ -50,6 +56,9 @@ type DialogInfo =
 
 export function Editor(props: EditorProps) {
   const editor = new EditorBackend(props.rootNode);
+  if (props.initialMoves) {
+    editor.setMovesWithoutAddingMissing(props.initialMoves);
+  }
   const [view, setView] = createSignal(editor.view);
   const [saving, setSaving] = createSignal(false);
   const [draftComment, setDraftComment] = createSignal<string>();
@@ -220,6 +229,29 @@ export function Editor(props: EditorProps) {
     }
   }
 
+  function onLichessLogin() {
+    if (editor.view.canUndo) {
+      setDialog({ type: "confirm-lichess-login" });
+    } else {
+      props.onLichessLogin(editor.view.currentNode.movesToNode);
+    }
+  }
+
+  async function onLichessLoginSubmit() {
+    setSaving(true);
+    try {
+      if (!(await props.onSave())) {
+        return;
+      }
+      editor.clearUndo();
+      setView(editor.view);
+    } finally {
+      setSaving(false);
+    }
+    setDialog(null);
+    props.onLichessLogin(editor.view.currentNode.movesToNode);
+  }
+
   function onExitSubmit() {
     setDialog(null);
     props.onExit();
@@ -255,6 +287,19 @@ export function Editor(props: EditorProps) {
           submitText="Exit"
         >
           <div>There are unsaved changes, are you sure you want to exit?</div>
+        </Dialog>
+      );
+    } else if (d?.type == "confirm-lichess-login") {
+      return (
+        <Dialog
+          onSubmit={onLichessLoginSubmit}
+          onClose={() => setDialog(null)}
+          title="Save changes"
+          submitText="Save and login"
+          closeText="Cancel"
+          loading={saving()}
+        >
+          <div>There are unsaved changes, save them before logging in?</div>
         </Dialog>
       );
     } else if (d?.type == "game") {
@@ -305,6 +350,7 @@ export function Editor(props: EditorProps) {
                   ply={view().ply}
                   onMove={onMove}
                   onShowGame={(pgn) => setDialog({ type: "game", pgn })}
+                  onLichessLogin={onLichessLogin}
                 />
               </div>
               <div class="flex flex-col gap-8">
