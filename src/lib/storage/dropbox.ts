@@ -22,9 +22,9 @@ export class ChessfilesStorageDropbox extends ChessfilesStorage {
     if (this.cachedEntries[path] !== undefined) {
       return;
     }
+    const entries: DirEntry[] = [];
     let resp = await makeRequest("files/list_folder", { path: apiPath(path) });
-    this.cachedEntries[path] = [];
-    do {
+    while (true) {
       for (const entry of resp.entries) {
         let type: "file" | "dir";
         if (entry[".tag"] == "file") {
@@ -34,15 +34,19 @@ export class ChessfilesStorageDropbox extends ChessfilesStorage {
         } else {
           continue;
         }
-        this.cachedEntries[path].push({
+        entries.push({
           type,
           filename: entry.name,
         });
       }
+      if (!resp.has_more) {
+        break;
+      }
       resp = await makeRequest("files/list_folder/continue", {
         cursor: resp.cursor,
       });
-    } while (resp.has_more);
+    }
+    this.cachedEntries[path] = entries;
   }
 
   private removeCachedFile(path: string) {
