@@ -72,9 +72,14 @@ export class AppStorage {
   private storage: StorageEngines;
   private metaManager: Promise<AppMetaManager>;
 
-  constructor(storage?: StorageEngines, initialDir: string = "/") {
+  constructor(
+    storage?: StorageEngines,
+    initialDir: string = "/",
+    metaManager?: Promise<AppMetaManager>,
+  ) {
     this.storage = storage ?? new DefaultStorageEngines();
-    this.metaManager = AppMetaManager.load(this.storage.allStorageEngines());
+    this.metaManager =
+      metaManager ?? AppMetaManager.load(this.storage.allStorageEngines());
     this.status = new StatusTracker();
     [this.dir, this.setDirPath] = createSignal(initialDir);
     this.dirComponents = createMemo(() => pathComponents(this.dir()));
@@ -83,8 +88,13 @@ export class AppStorage {
     this.refetchFiles();
   }
 
+  /**
+   * Create a new AppStorage with its own current directory
+   *
+   * The metadata is shared with the original, so updates from either are visible to both.
+   */
   clone(): AppStorage {
-    return new AppStorage(this.storage, this.dir());
+    return new AppStorage(this.storage, this.dir(), this.metaManager);
   }
 
   async refetchFiles() {

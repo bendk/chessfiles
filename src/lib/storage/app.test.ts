@@ -390,6 +390,40 @@ describe("AppStorage", () => {
     ]);
   });
 
+  test("clones share metadata", async () => {
+    const s1 = new TestChessfilesStorageLocal();
+    const s2 = new TestChessfilesStorageLocal();
+    await s1.createFile("/Other.pgn", testBook("Other").export());
+    const storage = testAppStorage([s1, s2]);
+    const clone = storage.clone();
+
+    const book = new Book([
+      RootNode.fromInitialPosition(RootNodeType.Training),
+    ]);
+    const training = book.getOrCreateTraining(
+      defaultTrainingSettings(),
+      "MyBook.pgn",
+    );
+    await clone.writeBook("/s1/MyBook.pgn", book);
+
+    // The original should see the metadata updated through the clone
+    const expectedActivity: ActivityData[] = [
+      {
+        type: "library",
+        filename: "MyBook.pgn",
+      },
+    ];
+    await checkActivityData(storage, expectedActivity);
+    expect(
+      (await storage.listTraining()).metas.map((m) => [m.bookPath, m.rank]),
+    ).toEqual([["/s1/MyBook.pgn", training.meta.rank]]);
+
+    // Operations on the original shouldn't overwrite the clone's metadata changes
+    storage.setDir("/s1");
+    await storage.delete([{ filename: "Other.pgn", type: "file" }], {});
+    await checkActivityData(testAppStorage([s1, s2]), expectedActivity);
+  });
+
   test("remove training", async () => {
     const s1 = new TestChessfilesStorageLocal();
     const s2 = new TestChessfilesStorageLocal();
