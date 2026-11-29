@@ -31,9 +31,11 @@ export enum Priority {
 }
 
 export enum RootNodeType {
-  Normal = 0,
-  Training = 1,
-  TrainingSessionCurrentNode = 2,
+  // Note: these values are stored in the PGN header.  Changing values might break loading
+  // existing games.
+  Normal = "Normal",
+  Training = "Training",
+  TrainingSessionCurrentNode = "TrainingSessionCurrentNode",
 }
 
 export enum TrainingType {
@@ -54,8 +56,24 @@ export class Book {
   static import(pgn: string): Book {
     const games = parsePgn(pgn);
     const book = new Book(games.map(RootNode.import));
+    book.fixupDuplicateIds();
     book.parsePgnComments(pgn);
     return book;
+  }
+
+  // Ensure each game has a unique id
+  private fixupDuplicateIds() {
+    const seen = new Set<string>();
+    for (const node of this.rootNodes) {
+      // The training session current node is a clone and is expected to have a duplicate id.
+      if (node.isTrainingSessionCurrentNode()) {
+        continue;
+      }
+      if (seen.has(node.id)) {
+        node.id = uuidv4();
+      }
+      seen.add(node.id);
+    }
   }
 
   export(): string {
@@ -349,8 +367,8 @@ export class RootNode extends Node {
   shapes?: readonly Shape[];
   headers: Map<string, string>;
   // Unique id used to locate the node in the book's rootNodes list.
-  // This is generated on construction/importing and stays when cloned.
-  // IOW, it changes on construction, but stays stable for the life of the containing book.
+  // This is generated on construction, stays when cloned, and is stored in the
+  // `ChessfilesId` PGN header so that it's stable across saves.
   id: string;
 
   constructor(
@@ -474,20 +492,49 @@ export class RootNode extends Node {
   }
 
   static import(game: PgnGame): RootNode {
-    let type = RootNodeType.Normal;
-    if (game.headers.get("ChessfilesType") == "Opening") {
-      type = RootNodeType.Training;
+    // `ChessfilesType` and `ChessfilesId` are stored in the `type` and `id` fields rather than
+    // `headers`.  They get added back in `export()`.
+    const headers = new Map([...game.headers]);
+    const chessfilesType = headers.get("ChessfilesType");
+    const id = headers.get("ChessfilesId");
+    headers.delete("ChessfilesType");
+    headers.delete("ChessfilesId");
+
+    let type;
+    switch (chessfilesType) {
+      case RootNodeType.Normal:
+      case undefined:
+        type = RootNodeType.Normal;
+        break;
+
+      case RootNodeType.Training:
+        type = RootNodeType.Training;
+        break;
+
+      case RootNodeType.TrainingSessionCurrentNode:
+        type = RootNodeType.TrainingSessionCurrentNode;
+        break;
+
+      default:
+        console.warn(
+          `RootNode.import: invalid chessfilesType: ${chessfilesType}`,
+        );
+        type = RootNodeType.Normal;
     }
     const position = pgnStartingPosition(game);
-    return new RootNode(
+    const node = new RootNode(
       type,
       position,
       game.moves.children.map((childNode) =>
         ChildNode.import(position.clone(), childNode),
       ),
-      game.headers,
+      headers,
       game.comments ? game.comments[0] : undefined,
     );
+    if (id) {
+      node.id = id;
+    }
+    return node;
   }
 
   export(): PgnGame {
@@ -495,9 +542,10 @@ export class RootNode extends Node {
       child.export(this.initialPosition.clone()),
     );
     const headers = new Map([...this.headers]);
-    if (this.type == RootNodeType.Training) {
-      headers.set("ChessfilesType", "Opening");
+    if (this.type != RootNodeType.Normal) {
+      headers.set("ChessfilesType", this.type);
     }
+    headers.set("ChessfilesId", this.id);
     return newPgnGame(headers, children, this.comment);
   }
 

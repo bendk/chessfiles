@@ -1,7 +1,8 @@
 import { describe, test, expect } from "vitest";
 import { type Move, parseSan, Nag } from "./chess";
-import { RootNode, RootNodeType } from "./node";
+import { Book, RootNode, RootNodeType } from "./node";
 import { buildNode } from "./testutils";
+import { defaultTrainingSettings } from "./training";
 
 export function moveList(root: RootNode, moves: string[]): Move[] {
   const position = root.initialPosition.clone();
@@ -103,8 +104,84 @@ describe("Node import/export", function () {
       "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
     );
     const importedNode = RootNode.import(node.export());
-    // workaround the fact that `id` changes each import by design
-    importedNode.id = node.id;
     expect(importedNode).toEqual(node);
+  });
+
+  test("import/export types", () => {
+    for (const type of [
+      RootNodeType.Normal,
+      RootNodeType.Training,
+      RootNodeType.TrainingSessionCurrentNode,
+    ]) {
+      const node = buildNode(type, { e4: { e5: {} } });
+      expect(RootNode.import(node.export())).toEqual(node);
+    }
+  });
+
+  test("changing type replaces the ChessfilesType header", () => {
+    const training = buildNode(RootNodeType.Training, { e4: { e5: {} } });
+    const session = RootNode.import(training.export());
+    session.type = RootNodeType.TrainingSessionCurrentNode;
+    expect(RootNode.import(session.export()).type).toEqual(
+      RootNodeType.TrainingSessionCurrentNode,
+    );
+  });
+});
+
+describe("Book import/export", function () {
+  function trainingGame(): RootNode {
+    const node = buildNode(RootNodeType.Training, {
+      e4: { e5: { Nf3: {} } },
+      d4: { d5: { c4: {} } },
+    });
+    node.setColor("white");
+    return node;
+  }
+
+  test("ids are preserved", () => {
+    const book = new Book([
+      buildNode(RootNodeType.Normal, { e4: {} }),
+      trainingGame(),
+    ]);
+    const imported = Book.import(book.export());
+    expect(imported.rootNodes.map((n) => n.id)).toEqual(
+      book.rootNodes.map((n) => n.id),
+    );
+  });
+
+  test("duplicate ids are replaced", () => {
+    const node = buildNode(RootNodeType.Normal, { e4: {} });
+    const book = new Book([node, node.clone()]);
+    const imported = Book.import(book.export());
+    expect(imported.rootNodes[0].id).toEqual(node.id);
+    expect(imported.rootNodes[1].id).not.toEqual(node.id);
+  });
+
+  test("training session survives a reload", () => {
+    const settings = { ...defaultTrainingSettings(), shuffle: false };
+    const book = new Book([trainingGame(), trainingGame()]);
+    const training = book.getOrCreateTraining(settings, "MyBook.pgn");
+    const startedId = training.currentRootNode!.id;
+    book.setTraining(training);
+
+    const imported = Book.import(book.export());
+    expect(imported.hasTrainingSession()).toBe(true);
+    // The two training games plus the session copy of the started one
+    expect(imported.rootNodes.map((n) => n.type)).toEqual([
+      RootNodeType.Training,
+      RootNodeType.Training,
+      RootNodeType.TrainingSessionCurrentNode,
+    ]);
+    expect(imported.trainingLineCount()).toEqual(book.trainingLineCount());
+    expect(imported.trainingSessionResumeData?.rootNodesStarted).toEqual([
+      startedId,
+    ]);
+
+    // Resuming should continue with the started game, then only the other game
+    const resumed = imported.getOrCreateTraining(settings, "MyBook.pgn");
+    expect(resumed.currentRootNode!.id).toEqual(startedId);
+    expect(resumed.rootNodesToGo.map((n) => n.id)).toEqual(
+      book.rootNodes.filter((n) => n.id != startedId).map((n) => n.id),
+    );
   });
 });

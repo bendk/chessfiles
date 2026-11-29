@@ -73,7 +73,10 @@ export function BookEditor(props: BookEditorProps) {
   function rootNodes() {
     // load the reorder counter so that this refreshes when it's incremented
     reorderCounter();
-    return props.book.rootNodes;
+    // Don't show the in-progress training session's copy of a game
+    return props.book.rootNodes.filter(
+      (n) => !n.isTrainingSessionCurrentNode(),
+    );
   }
 
   function findRootNodeIndex(id: string): number {
@@ -295,7 +298,7 @@ export function BookEditor(props: BookEditorProps) {
             <h2 class="text-3xl">Editing book: {props.filename}</h2>
             <Button text="Exit" onClick={props.onExit} />
           </div>
-          <Show when={props.book.rootNodes.length > 0}>
+          <Show when={rootNodes().length > 0}>
             <div class="flex gap-8 items-start">
               <Table
                 each={rootNodes()}
