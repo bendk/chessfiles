@@ -189,10 +189,10 @@ export function BookEditor(props: BookEditorProps) {
     let success = false;
     await props.status.perform("opening training", async () => {
       const path = props.storage.absPath(props.filename);
-      const training = await props.storage.loadTraining(path);
+      const [book, training] = await props.storage.loadBookAndTraining(path);
       props.controls.setPage({
         name: "training",
-        initialTraining: training,
+        initialTraining: { bookPath: path, book, training },
       });
       success = true;
     });

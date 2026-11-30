@@ -761,12 +761,6 @@ export class AppStorage {
     return [book, training];
   }
 
-  async loadTraining(bookPath: string): Promise<Training> {
-    bookPath = joinPath(this.dir(), bookPath);
-    const [, training] = await this.loadBookAndTraining(bookPath);
-    return training;
-  }
-
   async updateTraining(
     bookPath: string,
     book: Book,

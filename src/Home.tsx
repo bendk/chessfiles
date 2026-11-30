@@ -51,10 +51,10 @@ export function Home(props: HomeProps) {
 
   function openTraining(path: string) {
     props.status.perform("opening training", async () => {
-      const training = await props.storage.loadTraining(path);
+      const [book, training] = await props.storage.loadBookAndTraining(path);
       props.controls.setPage({
         name: "training",
-        initialTraining: training,
+        initialTraining: { bookPath: path, book, training },
       });
     });
   }

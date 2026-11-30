@@ -6,32 +6,32 @@ import { TrainingList } from "./List";
 import { TrainingSession } from "./Session";
 import type { Book } from "~/lib/node";
 
+/**
+ * Training session to open when the page is loaded
+ */
+export interface InitialTraining {
+  bookPath: string;
+  book: Book;
+  training: TrainingObj;
+}
+
 export interface TrainingProps {
   storage: AppStorage;
   status: StatusTracker;
   controls: AppControls;
-  initialTrainingPath?: string;
+  initialTraining?: InitialTraining;
 }
 
 export function Training(props: TrainingProps) {
+  // The initial training is only used to start the page
+  const initial = props.initialTraining;
   const [trainingSessionData, setTrainingSessionData] = createSignal<
     [string, Book, TrainingObj] | null
-  >(null);
-  createSignal(async () => {
-    if (props.initialTrainingPath !== undefined) {
-      const [book, training] = await props.storage.loadBookAndTraining(
-        props.initialTrainingPath,
-      );
-      setTrainingSessionData([props.initialTrainingPath, book, training]);
-    }
-  });
+  >(initial ? [initial.bookPath, initial.book, initial.training] : null);
 
-  // If we loaded a training session directly from home, then exited that session, go back to home
+  // If we opened a training session directly, then exited that session, go back to home
   createEffect(() => {
-    if (
-      props.initialTrainingPath !== undefined &&
-      trainingSessionData() === null
-    ) {
+    if (initial !== undefined && trainingSessionData() === null) {
       props.controls.setPage({ name: "home" });
     }
   });

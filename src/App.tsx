@@ -3,7 +3,7 @@ import type { GameLocation } from "~/lib/auth";
 import { completeLogin, takeLoginReturn } from "~/lib/auth";
 import { AppStorage } from "./lib/storage";
 import { Library } from "./library";
-import type { Training as TrainingData } from "./lib/training";
+import type { InitialTraining } from "./training/Training";
 import { Training } from "./training/Training";
 import { Home, Status, StatusTracker } from "./components";
 
@@ -30,7 +30,7 @@ export interface Page {
   name: string;
   initialPath?: string;
   initialGame?: GameLocation;
-  initialTraining?: TrainingData;
+  initialTraining?: InitialTraining;
 }
 
 function App() {
@@ -80,7 +80,7 @@ function App() {
             storage={storage}
             status={status}
             controls={controls}
-            initialTrainingPath={page().initialPath}
+            initialTraining={page().initialTraining}
           />
         </Match>
       </Switch>
